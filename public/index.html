@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NRJ HTTP Voter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: #e2e8f0; direction: rtl; }
+    .container { max-width: 900px; margin: 0 auto; padding: 24px; }
+    h1 { font-size: 1.6rem; font-weight: 700; color: #38bdf8; margin-bottom: 6px; }
+    .subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 24px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .card h2 { font-size: 1rem; font-weight: 600; color: #cbd5e1; margin-bottom: 16px; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px; }
+    input { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; color: #e2e8f0; font-size: 0.9rem; outline: none; }
+    input:focus { border-color: #38bdf8; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; width: 100%; justify-content: center; }
+    .btn-start { background: #22c55e; color: white; }
+    .btn-start:hover { background: #16a34a; }
+    .btn-stop { background: #ef4444; color: white; }
+    .btn-stop:hover { background: #dc2626; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; }
+    .stat { background: #0f172a; border-radius: 8px; padding: 14px; text-align: center; }
+    .stat-value { font-size: 1.8rem; font-weight: 700; }
+    .stat-label { font-size: 0.75rem; color: #64748b; margin-top: 4px; }
+    .green { color: #22c55e; }
+    .red { color: #ef4444; }
+    .blue { color: #38bdf8; }
+    .yellow { color: #f59e0b; }
+    .progress-bar { background: #0f172a; border-radius: 999px; height: 8px; margin-top: 12px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #38bdf8); border-radius: 999px; transition: width 0.5s; }
+    .logs { background: #0f172a; border-radius: 8px; padding: 12px; height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.78rem; color: #94a3b8; }
+    .log-line { padding: 2px 0; border-bottom: 1px solid #1e293b; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-running { background: #166534; color: #4ade80; }
+    .badge-stopped { background: #1e293b; color: #64748b; }
+    .status-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .full { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚡ NRJ HTTP Voter</h1>
+    <p class="subtitle">تصويت سريع عبر HTTP بدون متصفح</p>
+
+    <div class="card">
+      <div class="status-row">
+        <h2 style="margin-bottom:0;border:none;padding:0">الحالة</h2>
+        <span class="badge badge-stopped" id="statusBadge">متوقف</span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-value green" id="statCompleted">0</div>
+          <div class="stat-label">صوت ناجح</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value red" id="statFailed">0</div>
+          <div class="stat-label">فشل</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value blue" id="statTotal">0</div>
+          <div class="stat-label">إجمالي المطلوب</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value yellow" id="statProxies">0</div>
+          <div class="stat-label">بروكسي</div>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>إعدادات المرشح</h2>
+      <div class="grid">
+        <div>
+          <label>رقم التصويت (voteId)</label>
+          <input type="text" id="voteId" value="19" placeholder="مثال: 19">
+        </div>
+        <div>
+          <label>رقم الإجابة (answerId)</label>
+          <input type="text" id="answerId" value="413" placeholder="مثال: 413">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>إعدادات التشغيل</h2>
+      <div class="grid-3">
+        <div>
+          <label>عدد الأصوات</label>
+          <input type="number" id="votes" value="1000" min="1">
+        </div>
+        <div>
+          <label>عدد Workers المتزامنين</label>
+          <input type="number" id="concurrency" value="50" min="1" max="500">
+        </div>
+        <div>
+          <label>تأخير بين الطلبات (ms)</label>
+          <input type="number" id="delayMs" value="500" min="0">
+        </div>
+        <div class="full">
+          <label>رابط البروكسيهات (Webshare أو فارغ للتصويت المباشر)</label>
+          <input type="text" id="proxyUrl" placeholder="https://proxy.webshare.io/api/v2/proxy/list/download/...">
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-bottom:16px">
+      <button class="btn btn-start" id="btnStart" onclick="startVoting()">▶ ابدأ التصويت</button>
+      <button class="btn btn-stop" id="btnStop" onclick="stopVoting()" disabled>⏹ إيقاف</button>
+    </div>
+
+    <div class="card">
+      <h2>السجل</h2>
+      <div class="logs" id="logsBox">في انتظار البدء...</div>
+    </div>
+  </div>
+
+  <script>
+    let polling = null;
+
+    async function startVoting() {
+      const body = {
+        votes: parseInt(document.getElementById('votes').value),
+        concurrency: parseInt(document.getElementById('concurrency').value),
+        delayMs: parseInt(document.getElementById('delayMs').value),
+        proxyUrl: document.getElementById('proxyUrl').value.trim(),
+        voteId: document.getElementById('voteId').value.trim(),
+        answerId: document.getElementById('answerId').value.trim(),
+      };
+
+      const res = await fetch('/api/start', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      const data = await res.json();
+
+      if (data.error) return alert(data.error);
+
+      document.getElementById('btnStart').disabled = true;
+      document.getElementById('btnStop').disabled = false;
+
+      startPolling();
+    }
+
+    async function stopVoting() {
+      await fetch('/api/stop', { method: 'POST' });
+      document.getElementById('btnStart').disabled = false;
+      document.getElementById('btnStop').disabled = true;
+    }
+
+    function startPolling() {
+      if (polling) clearInterval(polling);
+      polling = setInterval(updateStatus, 1500);
+    }
+
+    async function updateStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+
+      document.getElementById('statCompleted').textContent = data.completed;
+      document.getElementById('statFailed').textContent = data.failed;
+      document.getElementById('statTotal').textContent = data.total;
+      document.getElementById('statProxies').textContent = data.proxies;
+
+      const pct = data.total > 0 ? Math.min(100, ((data.completed + data.failed) / data.total) * 100) : 0;
+      document.getElementById('progressFill').style.width = pct + '%';
+
+      const badge = document.getElementById('statusBadge');
+      if (data.running) {
+        badge.textContent = 'يعمل...';
+        badge.className = 'badge badge-running';
+      } else {
+        badge.textContent = 'متوقف';
+        badge.className = 'badge badge-stopped';
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnStop').disabled = true;
+        if (polling) { clearInterval(polling); polling = null; }
+      }
+
+      if (data.logs && data.logs.length > 0) {
+        const box = document.getElementById('logsBox');
+        box.innerHTML = data.logs.map(l => `<div class="log-line">${l}</div>`).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    setInterval(updateStatus, 3000);
+  </script>
+</body>
+</html>
